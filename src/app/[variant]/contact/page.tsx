@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowRight, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { MessageForm } from "@/components/site/forms";
+import { PageBand } from "@/components/site/ui";
 import { getVariant } from "@/lib/variants";
 
 type Props = { params: Promise<{ variant: string }> };
@@ -15,10 +16,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * How to reach them, and a way to write in.
  *
- * **The phone number is a link and it is first.** Most people arriving on a
- * clinic's contact page want to ring, on a phone, now — and a number they have
- * to select and copy is a number they do not ring. The form is for the ones who
- * are looking outside opening hours.
+ * ---------------------------------------------------------------------------
+ * **The telephone is first and it is a link.** Most people arriving here want to ring, on a phone, now, and a number they have to select and copy is a number they do not
+ * ring. The form is for the ones writing at midnight about something specific.
  *
  * The map is an embed with no API key: an `<iframe>` pointed at a search query.
  * A keyed maps integration on a demonstration site is a bill and an account for
@@ -29,126 +29,204 @@ export default async function ContactPage({ params }: Props) {
   const variant = await getVariant(slug);
   if (!variant) notFound();
 
+  /* This page's own title and opening line, from the business. */
+  const page = variant.copy.pages.contact;
+
   const contact = variant.contact;
+  const dial = contact.phone ? `tel:${contact.phone.replace(/[^\d+]/g, "")}` : null;
+
+  /*
+    Every way of reaching them, as rows this page can lay out on its own. Built
+    as data rather than five hand-written blocks: what a business has filled in
+    decides how many rows there are, and one with nothing behind it is left out
+    rather than printed empty.
+  */
+  const ways = [
+    contact.phone && {
+      key: "phone",
+      icon: Phone,
+      label: "Telephone",
+      value: contact.phone,
+      href: dial ?? undefined,
+      note: "The fastest way, in opening hours.",
+    },
+    contact.whatsapp && {
+      key: "whatsapp",
+      icon: MessageCircle,
+      label: "WhatsApp",
+      value: "Send a message",
+      href: `https://wa.me/${contact.whatsapp.replace(/[^0-9]/g, "")}`,
+      note: "Answered through the day.",
+    },
+    contact.email && {
+      key: "email",
+      icon: Mail,
+      label: "Email",
+      value: contact.email,
+      href: `mailto:${contact.email}`,
+      note: "For anything that needs an attachment.",
+    },
+  ].filter(Boolean) as {
+    key: string;
+    icon: typeof Phone;
+    label: string;
+    value: string;
+    href?: string;
+    note: string;
+  }[];
 
   return (
-    <div className="container-page py-14 md:py-20">
-      <div className="grid gap-12 lg:grid-cols-2">
-        <div>
-          <h1 className="font-display text-4xl font-semibold tracking-tight">Contact</h1>
-          <p className="mt-4 text-lg leading-relaxed text-muted">
-            Ring during opening hours and somebody who can answer picks up. Outside
-            them, write and we will come back to you.
-          </p>
+    <>
+      <PageBand
+        eyebrow={variant.industryLabel}
+        heading={page.heading}
+        intro={page.intro}
+      >
+        {dial && (
+          <a href={dial} className="btn">
+            <Phone className="size-4" aria-hidden />
+            {contact.phone}
+          </a>
+        )}
 
-          <ul className="mt-10 space-y-5">
-            {contact.phone && (
-              <li className="flex items-start gap-4">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <Phone className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm text-muted">Phone</span>
-                  <a
-                    href={`tel:${contact.phone.replace(/\s/g, "")}`}
-                    className="text-lg font-medium hover:underline"
-                  >
-                    {contact.phone}
-                  </a>
-                </span>
-              </li>
+        {contact.whatsapp && (
+          <a
+            href={`https://wa.me/${contact.whatsapp.replace(/[^0-9]/g, "")}`}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="btn-ghost group"
+          >
+            WhatsApp
+            <ArrowRight className="arrow size-4" aria-hidden />
+          </a>
+        )}
+      </PageBand>
+
+      <div className="container-page py-14 md:py-20">
+        <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
+          <div>
+            {/* One card per row rather than a two-column grid: an email address
+                in a narrow card wraps in the middle of the domain, which reads
+                as a typographic fault rather than as an address. */}
+            {ways.length > 0 && (
+              <ul className="grid gap-4">
+                {ways.map((way, index) => {
+                  const Icon = way.icon;
+
+                  return (
+                    <li
+                      key={way.key}
+                      data-reveal="lift"
+                      className="tile spot flex items-start gap-4 p-6"
+                      style={{ "--i": index } as React.CSSProperties}
+                    >
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_22%,transparent)]">
+                        <Icon className="size-4" aria-hidden />
+                      </span>
+
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className="micro"
+                          style={{ "--micro-rule": "1.25rem" } as React.CSSProperties}
+                        >
+                          {way.label}
+                        </span>
+
+                        {way.href ? (
+                          <a
+                            href={way.href}
+                            className="font-display mt-1.5 block text-lg font-semibold [overflow-wrap:anywhere] hover:text-accent"
+                          >
+                            {way.value}
+                          </a>
+                        ) : (
+                          <span className="font-display mt-1.5 block text-lg font-semibold">
+                            {way.value}
+                          </span>
+                        )}
+
+                        <span className="mt-1 block text-sm text-muted">{way.note}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
 
-            {contact.whatsapp && (
-              <li className="flex items-start gap-4">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <MessageCircle className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm text-muted">WhatsApp</span>
-                  <a
-                    href={`https://wa.me/${contact.whatsapp.replace(/[^0-9]/g, "")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-lg font-medium hover:underline"
-                  >
-                    Send a message
-                  </a>
-                </span>
-              </li>
+            {(contact.address || contact.hours) && (
+              <div className="tile mt-4 grid gap-6 p-6 sm:grid-cols-2" data-reveal="lift">
+                {contact.address && (
+                  <div>
+                    <p className="micro" style={{ "--micro-rule": "1.25rem" } as React.CSSProperties}>
+                      <MapPin className="size-3.5 text-accent" aria-hidden />
+                      Where we are
+                    </p>
+                    <p className="mt-3 leading-relaxed">{contact.address}</p>
+                  </div>
+                )}
+
+                {contact.hours && (
+                  <div>
+                    <p className="micro" style={{ "--micro-rule": "1.25rem" } as React.CSSProperties}>
+                      <Clock className="size-3.5 text-accent" aria-hidden />
+                      Opening hours
+                    </p>
+
+                    <dl className="mt-3 space-y-2 text-sm">
+                      {contact.hours.weekdays && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-muted">Monday to Friday</dt>
+                          <dd className="tabular-nums">{contact.hours.weekdays}</dd>
+                        </div>
+                      )}
+                      {contact.hours.saturday && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-muted">Saturday</dt>
+                          <dd className="tabular-nums">{contact.hours.saturday}</dd>
+                        </div>
+                      )}
+                      {contact.hours.sunday && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-muted">Sunday</dt>
+                          <dd className="tabular-nums">{contact.hours.sunday}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                )}
+              </div>
             )}
 
-            {contact.email && (
-              <li className="flex items-start gap-4">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <Mail className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm text-muted">Email</span>
-                  <a href={`mailto:${contact.email}`} className="text-lg font-medium hover:underline">
-                    {contact.email}
-                  </a>
-                </span>
-              </li>
+            {contact.mapQuery && (
+              <div
+                className="mt-4 overflow-hidden rounded-[var(--radius-card)] border border-border"
+                data-reveal="lift"
+              >
+                <iframe
+                  title={`Map showing ${variant.businessName}`}
+                  loading="lazy"
+                  className="h-72 w-full"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(contact.mapQuery)}&output=embed`}
+                />
+              </div>
             )}
-
-            {contact.address && (
-              <li className="flex items-start gap-4">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <MapPin className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm text-muted">Where we are</span>
-                  <span className="text-lg font-medium">{contact.address}</span>
-                </span>
-              </li>
-            )}
-
-            {contact.hours && (
-              <li className="flex items-start gap-4">
-                <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <Clock className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm text-muted">Opening hours</span>
-                  <span className="text-lg font-medium">
-                    {contact.hours.weekdays}
-                    {contact.hours.saturday && `, Saturday ${contact.hours.saturday}`}
-                  </span>
-                  {contact.hours.sunday && (
-                    <span className="block text-sm text-muted">
-                      Sunday: {contact.hours.sunday}
-                    </span>
-                  )}
-                </span>
-              </li>
-            )}
-          </ul>
-
-          {contact.mapQuery && (
-            <div className="mt-10 overflow-hidden rounded-[var(--radius-card)] border border-border">
-              <iframe
-                title={`Map showing ${variant.businessName}`}
-                loading="lazy"
-                className="h-64 w-full"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(contact.mapQuery)}&output=embed`}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-7 shadow-[var(--shadow-1)]">
-          <h2 className="font-display text-2xl font-semibold">Write to us</h2>
-          <p className="mt-2 text-sm text-muted">
-            This is a demonstration — the message really is recorded and appears in
-            the clinic&rsquo;s panel, but nobody will reply.
-          </p>
-
-          <div className="mt-6">
-            <MessageForm variant={variant.slug} />
           </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start" data-reveal="lift">
+            <div className="tile p-7">
+              <h2 className="font-display text-2xl font-semibold">Write to us</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                This is a demonstration — the message really is recorded and appears in this
+                business&rsquo;s panel, but nobody will reply.
+              </p>
+
+              <div className="mt-6">
+                <MessageForm variant={variant.slug} />
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
-    </div>
+    </>
   );
 }
